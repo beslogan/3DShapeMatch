@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Shape Match!</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sky1:#1a1a4e; --sky2:#2d2066; --sky3:#6b3fa0;
+  --star:#ffe066; --green:#4ade80; --green-dark:#16a34a;
+  --card:#1e1b4b; --card2:#2e2a6e;
+  --correct:#4ade80; --wrong:#f87171;
+  --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:'Nunito',sans-serif;
+  background:radial-gradient(ellipse at 60% 0%, #6b3fa0 0%, #2d2066 40%, #1a1a4e 100%);
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+
+/* Stars */
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;}
+.star-dot{position:absolute;background:white;border-radius:50%;animation:twinkle ease-in-out infinite;}
+@keyframes twinkle{0%,100%{opacity:.2;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
+
+/* Floating planets */
+.planet{position:fixed;border-radius:50%;pointer-events:none;z-index:0;animation:floatPlanet ease-in-out infinite;}
+.p1{width:90px;height:90px;background:radial-gradient(circle at 35% 35%,#f9a8d4,#db2777);
+  top:8%;left:5%;box-shadow:inset -12px -8px 24px rgba(0,0,0,.4);animation-duration:7s;}
+.p2{width:60px;height:60px;background:radial-gradient(circle at 35% 35%,#93c5fd,#1d4ed8);
+  top:15%;right:8%;box-shadow:inset -8px -6px 16px rgba(0,0,0,.4);animation-duration:9s;animation-delay:-3s;}
+.p3{width:40px;height:40px;background:radial-gradient(circle at 35% 35%,#fde68a,#d97706);
+  bottom:20%;left:10%;box-shadow:inset -6px -4px 12px rgba(0,0,0,.4);animation-duration:11s;animation-delay:-5s;}
+@keyframes floatPlanet{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-18px) rotate(4deg)}}
+
+/* Rocket */
+.rocket{position:fixed;font-size:2rem;bottom:12%;right:6%;animation:rocketFloat 5s ease-in-out infinite;pointer-events:none;z-index:1;}
+@keyframes rocketFloat{0%,100%{transform:translateY(0) rotate(-10deg)}50%{transform:translateY(-20px) rotate(5deg)}}
+
+#fw-canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999;}
+
+/* Card */
+#game-card{
+  background:linear-gradient(160deg,#2e2a6e,#1e1b4b);
+  border:2px solid rgba(255,255,255,.12);
+  border-radius:32px;padding:28px 36px 36px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 80px rgba(0,0,0,.6),0 0 60px rgba(107,63,160,.4);
+  max-width:560px;width:95%;position:relative;z-index:10;text-align:center;
+}
+
+@keyframes popIn{from{transform:scale(.6) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+@keyframes tileIn{from{transform:translateY(24px) scale(.8);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+@keyframes correctBounce{0%{transform:scale(1)}35%{transform:scale(1.22)}65%{transform:scale(.94)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 8px currentColor)}50%{filter:drop-shadow(0 0 22px currentColor)}}
+
+/* Start screen */
+#start-screen{padding:8px 0 4px;}
+.start-shapes{display:flex;justify-content:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.start-shapes svg{width:52px;height:52px;animation:popIn .5s ease both;}
+#start-screen h1{font-family:'Fredoka One',cursive;font-size:2.6rem;color:#fff;
+  text-shadow:0 0 30px rgba(167,139,250,.8);margin-bottom:8px;animation:popIn .4s .1s ease both;}
+#start-screen p{font-size:1.05rem;color:#c4b5fd;margin-bottom:28px;line-height:1.55;animation:popIn .4s .2s ease both;}
+#start-btn{padding:16px 56px;border:none;border-radius:50px;font-family:'Fredoka One',cursive;
+  font-size:1.5rem;background:linear-gradient(135deg,#7c3aed,#a855f7,#ec4899);
+  color:white;cursor:pointer;box-shadow:0 6px 0 #4c1d95,0 10px 40px rgba(168,85,247,.5);
+  transition:transform .1s,box-shadow .1s;animation:popIn .4s .3s ease both;letter-spacing:.5px;}
+#start-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #4c1d95;}
+
+/* Progress */
+#question-count{font-size:12px;font-weight:800;color:#7c6faf;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+#progress-wrap{background:rgba(255,255,255,.08);border-radius:20px;height:10px;margin-bottom:18px;overflow:hidden;}
+#progress-bar{height:100%;background:linear-gradient(90deg,#7c3aed,#ec4899);border-radius:20px;transition:width .5s;width:0%;}
+
+/* Shape display */
+#prompt{font-family:'Fredoka One',cursive;font-size:1.4rem;color:#e9d5ff;margin-bottom:14px;letter-spacing:.3px;}
+#shape-area{margin:0 auto 20px;display:flex;align-items:center;justify-content:center;}
+#shape-svg-wrap{
+  width:160px;height:160px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.04);border-radius:28px;
+  border:2px solid rgba(255,255,255,.1);padding:8px;
+  transition:border-color .25s,background .25s;
+}
+#shape-svg-wrap svg{width:136px;height:136px;overflow:visible;}
+#shape-svg-wrap.correct-anim{animation:correctBounce .5s ease;border-color:#4ade80;background:rgba(74,222,128,.08);}
+#shape-svg-wrap.wrong-anim{animation:shake .5s ease;border-color:#f87171;background:rgba(248,113,113,.08);}
+
+/* Choices */
+#choices-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:16px;}
+.name-btn{
+  padding:14px 8px;border:2px solid rgba(255,255,255,.12);border-radius:16px;
+  font-family:'Fredoka One',cursive;font-size:1.15rem;letter-spacing:.3px;
+  color:#e9d5ff;background:rgba(255,255,255,.06);
+  cursor:pointer;transition:transform .15s,border-color .15s,background .15s,box-shadow .15s;
+  box-shadow:0 4px 0 rgba(0,0,0,.4);animation:tileIn .3s ease both;
+}
+.name-btn:hover{transform:translateY(-3px);border-color:#a78bfa;background:rgba(167,139,250,.15);box-shadow:0 6px 0 rgba(0,0,0,.4),0 0 20px rgba(167,139,250,.2);}
+.name-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.4);}
+.name-btn.correct{border-color:#4ade80!important;background:rgba(74,222,128,.15)!important;color:#4ade80!important;box-shadow:0 4px 0 rgba(0,0,0,.4),0 0 20px rgba(74,222,128,.3)!important;}
+.name-btn.wrong{border-color:#f87171!important;background:rgba(248,113,113,.12)!important;color:#f87171!important;}
+.name-btn:disabled{cursor:not-allowed;}
+
+#feedback{font-family:'Nunito',sans-serif;font-size:1.12rem;font-weight:900;min-height:30px;margin-bottom:2px;}
+#feedback.correct{color:#4ade80;}
+#feedback.wrong{color:#f87171;}
+
+/* Score screen */
+#score-screen{display:none;text-align:center;}
+.trophy-wrap{font-size:4.5rem;margin-bottom:8px;animation:popIn .5s ease;}
+#score-screen h2{font-family:'Fredoka One',cursive;font-size:2.2rem;color:#fff;margin-bottom:4px;}
+.score-val{font-family:'Fredoka One',cursive;font-size:4.8rem;color:#fbbf24;
+  text-shadow:0 0 30px rgba(251,191,36,.6);margin:8px 0;animation:popIn .5s .15s ease both;}
+#score-screen p{font-size:1.05rem;color:#c4b5fd;margin-bottom:22px;}
+.star-row{display:flex;justify-content:center;gap:10px;margin:8px 0 16px;}
+.star{font-size:2.2rem;animation:popIn .4s ease both;}
+#play-again-btn{padding:15px 50px;border:none;border-radius:50px;font-family:'Fredoka One',cursive;
+  font-size:1.3rem;background:linear-gradient(135deg,#f59e0b,#ec4899);
+  color:white;cursor:pointer;box-shadow:0 5px 0 #92400e,0 10px 30px rgba(245,158,11,.4);
+  transition:transform .1s,box-shadow .1s;animation:popIn .5s .35s ease both;}
+#play-again-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #92400e;}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<div class="planet p1"></div>
+<div class="planet p2"></div>
+<div class="planet p3"></div>
+<div class="rocket">🚀</div>
+<canvas id="fw-canvas"></canvas>
+
+<div id="game-card">
+
+  <div id="start-screen">
+    <div class="start-shapes" id="start-shapes"></div>
+    <h1>3D Shape Match!</h1>
+    <p>Look at the 3D shape and tap its name!<br>Can you get all 20 right? 🚀</p>
+    <button id="start-btn">▶ Let's Play!</button>
+  </div>
+
+  <div id="game-ui" style="display:none;">
+    <div id="question-count">Question 1 of 20</div>
+    <div id="progress-wrap"><div id="progress-bar"></div></div>
+    <div id="prompt">What 3D shape is this?</div>
+    <div id="shape-area"><div id="shape-svg-wrap"></div></div>
+    <div id="choices-grid"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <div id="score-screen">
+    <div class="trophy-wrap" id="trophy-emoji">🏆</div>
+    <h2>Amazing Work!</h2>
+    <div class="score-val" id="final-score"></div>
+    <div class="star-row" id="star-row"></div>
+    <p id="score-message"></p>
+    <button id="play-again-btn">Play Again 🚀</button>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// 3D SHAPE SVG LIBRARY  (hand-crafted isometric/perspective SVGs)
+// viewBox="0 0 140 140" for all shapes
+// Each shape has multiple colour variants drawn with face shading
+// ─────────────────────────────────────────────────────────────────────────────
+
+var SHAPES = [
+
+  // ── CONE ──────────────────────────────────────────────────────────────────
+  {
+    name: 'cone',
+    variants: [
+      // Coral cone
+      function(){
+        return svg(
+          // shadow ellipse
+          e('ellipse',{cx:70,cy:118,rx:36,ry:9,fill:'rgba(0,0,0,.25)'}),
+          // right face (darker)
+          e('polygon',{points:'70,18 106,110 70,118',fill:'#c0392b','stroke-width':0}),
+          // left face (lighter)
+          e('polygon',{points:'70,18 34,110 70,118',fill:'#e74c3c','stroke-width':0}),
+          // base ellipse
+          e('ellipse',{cx:70,cy:110,rx:36,ry:10,fill:'#ec7063',stroke:'#c0392b','stroke-width':1.5}),
+          // highlight stripe
+          e('line',{x1:70,y1:18,x2:58,y2:90,stroke:'rgba(255,255,255,.25)','stroke-width':3,'stroke-linecap':'round'})
+        );
+      },
+      // Purple cone
+      function(){
+        return svg(
+          e('ellipse',{cx:70,cy:118,rx:36,ry:9,fill:'rgba(0,0,0,.25)'}),
+          e('polygon',{points:'70,16 106,110 70,118',fill:'#6d28d9','stroke-width':0}),
+          e('polygon',{points:'70,16 34,110 70,118',fill:'#7c3aed','stroke-width':0}),
+          e('ellipse',{cx:70,cy:110,rx:36,ry:10,fill:'#a78bfa',stroke:'#6d28d9','stroke-width':1.5}),
+          e('line',{x1:70,y1:16,x2:57,y2:88,stroke:'rgba(255,255,255,.22)','stroke-width':3,'stroke-linecap':'round'})
+        );
+      },
+      // Teal cone
+      function(){
+        return svg(
+          e('ellipse',{cx:70,cy:118,rx:36,ry:9,fill:'rgba(0,0,0,.25)'}),
+          e('polygon',{points:'70,16 106,110 70,118',fill:'#0e7490','stroke-width':0}),
+          e('polygon',{points:'70,16 34,110 70,118',fill:'#0891b2','stroke-width':0}),
+          e('ellipse',{cx:70,cy:110,rx:36,ry:10,fill:'#67e8f9',stroke:'#0e7490','stroke-width':1.5}),
+          e('line',{x1:70,y1:16,x2:57,y2:88,stroke:'rgba(255,255,255,.22)','stroke-width':3,'stroke-linecap':'round'})
+        );
+      }
+    ]
+  },
+
+  // ── CUBE ──────────────────────────────────────────────────────────────────
+  {
+    name: 'cube',
+    variants: [
+      // Blue cube
+      function(){
+        return svg(
+          // top face
+          e('polygon',{points:'70,18 112,42 70,66 28,42',fill:'#60a5fa',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // right face
+          e('polygon',{points:'112,42 112,96 70,120 70,66',fill:'#1d4ed8',stroke:'#1e3a8a','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // left face
+          e('polygon',{points:'28,42 28,96 70,120 70,66',fill:'#3b82f6',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // top highlight
+          e('polygon',{points:'70,22 108,44 70,62 32,44',fill:'rgba(255,255,255,.15)'})
+        );
+      },
+      // Orange cube
+      function(){
+        return svg(
+          e('polygon',{points:'70,18 112,42 70,66 28,42',fill:'#fbbf24',stroke:'#b45309','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'112,42 112,96 70,120 70,66',fill:'#b45309',stroke:'#78350f','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,42 28,96 70,120 70,66',fill:'#d97706',stroke:'#b45309','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,22 108,44 70,62 32,44',fill:'rgba(255,255,255,.15)'})
+        );
+      },
+      // Green cube
+      function(){
+        return svg(
+          e('polygon',{points:'70,18 112,42 70,66 28,42',fill:'#4ade80',stroke:'#15803d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'112,42 112,96 70,120 70,66',fill:'#15803d',stroke:'#14532d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,42 28,96 70,120 70,66',fill:'#16a34a',stroke:'#15803d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,22 108,44 70,62 32,44',fill:'rgba(255,255,255,.15)'})
+        );
+      }
+    ]
+  },
+
+  // ── CYLINDER ──────────────────────────────────────────────────────────────
+  {
+    name: 'cylinder',
+    variants: [
+      // Red cylinder
+      function(){
+        return svg(
+          // body
+          e('rect',{x:34,y:46,width:72,height:68,fill:'#ef4444',rx:0}),
+          // right shadow strip
+          e('rect',{x:92,y:46,width:14,height:68,fill:'#b91c1c',rx:0}),
+          // bottom ellipse
+          e('ellipse',{cx:70,cy:114,rx:36,ry:11,fill:'#dc2626',stroke:'#991b1b','stroke-width':1.5}),
+          // top ellipse
+          e('ellipse',{cx:70,cy:46,rx:36,ry:11,fill:'#fca5a5',stroke:'#ef4444','stroke-width':1.5}),
+          // top highlight
+          e('ellipse',{cx:62,cy:43,rx:14,ry:5,fill:'rgba(255,255,255,.2)',transform:'rotate(-15,62,43)'})
+        );
+      },
+      // Pink cylinder
+      function(){
+        return svg(
+          e('rect',{x:34,y:46,width:72,height:68,fill:'#ec4899',rx:0}),
+          e('rect',{x:92,y:46,width:14,height:68,fill:'#be185d',rx:0}),
+          e('ellipse',{cx:70,cy:114,rx:36,ry:11,fill:'#db2777',stroke:'#9d174d','stroke-width':1.5}),
+          e('ellipse',{cx:70,cy:46,rx:36,ry:11,fill:'#fbcfe8',stroke:'#ec4899','stroke-width':1.5}),
+          e('ellipse',{cx:62,cy:43,rx:14,ry:5,fill:'rgba(255,255,255,.2)',transform:'rotate(-15,62,43)'})
+        );
+      },
+      // Cyan cylinder
+      function(){
+        return svg(
+          e('rect',{x:34,y:46,width:72,height:68,fill:'#22d3ee',rx:0}),
+          e('rect',{x:92,y:46,width:14,height:68,fill:'#0e7490',rx:0}),
+          e('ellipse',{cx:70,cy:114,rx:36,ry:11,fill:'#06b6d4',stroke:'#0e7490','stroke-width':1.5}),
+          e('ellipse',{cx:70,cy:46,rx:36,ry:11,fill:'#a5f3fc',stroke:'#22d3ee','stroke-width':1.5}),
+          e('ellipse',{cx:62,cy:43,rx:14,ry:5,fill:'rgba(255,255,255,.2)',transform:'rotate(-15,62,43)'})
+        );
+      }
+    ]
+  },
+
+  // ── RECTANGULAR PRISM ─────────────────────────────────────────────────────
+  {
+    name: 'rectangular prism',
+    variants: [
+      // Purple rectangular prism (wider than cube)
+      function(){
+        return svg(
+          // top face
+          e('polygon',{points:'26,38 114,38 100,58 12,58',fill:'#a78bfa',stroke:'#5b21b6','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // right face
+          e('polygon',{points:'114,38 114,100 100,120 100,58',fill:'#5b21b6',stroke:'#3b0764','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // front face
+          e('polygon',{points:'12,58 100,58 100,120 12,120',fill:'#7c3aed',stroke:'#5b21b6','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,40 112,40 100,56 14,56',fill:'rgba(255,255,255,.15)'})
+        );
+      },
+      // Teal rectangular prism
+      function(){
+        return svg(
+          e('polygon',{points:'26,38 114,38 100,58 12,58',fill:'#5eead4',stroke:'#0f766e','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'114,38 114,100 100,120 100,58',fill:'#0f766e',stroke:'#134e4a','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'12,58 100,58 100,120 12,120',fill:'#14b8a6',stroke:'#0f766e','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,40 112,40 100,56 14,56',fill:'rgba(255,255,255,.15)'})
+        );
+      },
+      // Rose rectangular prism (tall/portrait orientation)
+      function(){
+        return svg(
+          // top
+          e('polygon',{points:'50,16 114,30 100,50 36,36',fill:'#fda4af',stroke:'#be123c','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // right
+          e('polygon',{points:'114,30 114,110 100,130 100,50',fill:'#be123c',stroke:'#881337','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // front
+          e('polygon',{points:'36,36 100,50 100,130 36,116',fill:'#e11d48',stroke:'#be123c','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'52,18 112,32 100,48 38,36',fill:'rgba(255,255,255,.15)'})
+        );
+      }
+    ]
+  },
+
+  // ── TRIANGULAR PRISM ──────────────────────────────────────────────────────
+  {
+    name: 'triangular prism',
+    variants: [
+      // Orange triangular prism
+      function(){
+        return svg(
+          // back triangle face (top-left area)
+          e('polygon',{points:'28,32 70,12 70,80',fill:'#fed7aa',stroke:'#c2410c','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // bottom rectangle face
+          e('polygon',{points:'28,32 112,56 112,124 28,100',fill:'#ea580c',stroke:'#c2410c','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // right triangle face
+          e('polygon',{points:'70,12 112,56 112,124 70,80',fill:'#c2410c',stroke:'#9a3412','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // top slanted edge highlight
+          e('line',{x1:28,y1:32,x2:70,y2:12,stroke:'rgba(255,255,255,.3)','stroke-width':2}),
+          e('line',{x1:70,y1:12,x2:112,y2:56,stroke:'rgba(255,255,255,.15)','stroke-width':2})
+        );
+      },
+      // Green triangular prism
+      function(){
+        return svg(
+          e('polygon',{points:'28,32 70,12 70,80',fill:'#bbf7d0',stroke:'#15803d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,32 112,56 112,124 28,100',fill:'#16a34a',stroke:'#15803d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,12 112,56 112,124 70,80',fill:'#15803d',stroke:'#14532d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('line',{x1:28,y1:32,x2:70,y2:12,stroke:'rgba(255,255,255,.3)','stroke-width':2}),
+          e('line',{x1:70,y1:12,x2:112,y2:56,stroke:'rgba(255,255,255,.15)','stroke-width':2})
+        );
+      },
+      // Blue triangular prism
+      function(){
+        return svg(
+          e('polygon',{points:'28,32 70,12 70,80',fill:'#bfdbfe',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'28,32 112,56 112,124 28,100',fill:'#2563eb',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,12 112,56 112,124 70,80',fill:'#1d4ed8',stroke:'#1e3a8a','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('line',{x1:28,y1:32,x2:70,y2:12,stroke:'rgba(255,255,255,.3)','stroke-width':2}),
+          e('line',{x1:70,y1:12,x2:112,y2:56,stroke:'rgba(255,255,255,.15)','stroke-width':2})
+        );
+      }
+    ]
+  },
+
+  // ── SPHERE ────────────────────────────────────────────────────────────────
+  {
+    name: 'sphere',
+    variants: [
+      // Gold sphere
+      function(){
+        return svg(
+          e('circle',{cx:70,cy:72,r:52,fill:'url(#goldGrad)'}),
+          // specular highlight
+          e('ellipse',{cx:52,cy:52,rx:14,ry:9,fill:'rgba(255,255,255,.5)',transform:'rotate(-30,52,52)'}),
+          e('ellipse',{cx:57,cy:56,rx:6,ry:4,fill:'rgba(255,255,255,.75)',transform:'rotate(-30,57,56)'}),
+          // bottom shadow
+          e('ellipse',{cx:70,cy:115,rx:30,ry:8,fill:'rgba(0,0,0,.3)'}),
+          defs(
+            linearGrad('goldGrad','#fbbf24','#d97706','#92400e',45)
+          )
+        );
+      },
+      // Green sphere
+      function(){
+        return svg(
+          e('circle',{cx:70,cy:72,r:52,fill:'url(#greenGrad)'}),
+          e('ellipse',{cx:52,cy:52,rx:14,ry:9,fill:'rgba(255,255,255,.45)',transform:'rotate(-30,52,52)'}),
+          e('ellipse',{cx:57,cy:56,rx:6,ry:4,fill:'rgba(255,255,255,.7)',transform:'rotate(-30,57,56)'}),
+          e('ellipse',{cx:70,cy:115,rx:30,ry:8,fill:'rgba(0,0,0,.3)'}),
+          defs(linearGrad('greenGrad','#4ade80','#16a34a','#14532d',45))
+        );
+      },
+      // Purple sphere
+      function(){
+        return svg(
+          e('circle',{cx:70,cy:72,r:52,fill:'url(#purpGrad)'}),
+          e('ellipse',{cx:52,cy:52,rx:14,ry:9,fill:'rgba(255,255,255,.45)',transform:'rotate(-30,52,52)'}),
+          e('ellipse',{cx:57,cy:56,rx:6,ry:4,fill:'rgba(255,255,255,.7)',transform:'rotate(-30,57,56)'}),
+          e('ellipse',{cx:70,cy:115,rx:30,ry:8,fill:'rgba(0,0,0,.3)'}),
+          defs(linearGrad('purpGrad','#c084fc','#7c3aed','#4c1d95',45))
+        );
+      },
+      // Red sphere
+      function(){
+        return svg(
+          e('circle',{cx:70,cy:72,r:52,fill:'url(#redGrad)'}),
+          e('ellipse',{cx:52,cy:52,rx:14,ry:9,fill:'rgba(255,255,255,.45)',transform:'rotate(-30,52,52)'}),
+          e('ellipse',{cx:57,cy:56,rx:6,ry:4,fill:'rgba(255,255,255,.7)',transform:'rotate(-30,57,56)'}),
+          e('ellipse',{cx:70,cy:115,rx:30,ry:8,fill:'rgba(0,0,0,.3)'}),
+          defs(linearGrad('redGrad','#f87171','#dc2626','#7f1d1d',45))
+        );
+      }
+    ]
+  },
+
+  // ── PYRAMID ───────────────────────────────────────────────────────────────
+  {
+    name: 'pyramid',
+    variants: [
+      // Gold pyramid
+      function(){
+        return svg(
+          // shadow
+          e('ellipse',{cx:70,cy:120,rx:50,ry:10,fill:'rgba(0,0,0,.3)'}),
+          // left face
+          e('polygon',{points:'70,14 22,112 70,120',fill:'#f59e0b',stroke:'#b45309','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // right face
+          e('polygon',{points:'70,14 118,112 70,120',fill:'#b45309',stroke:'#78350f','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // base — perspective quad (front visible)
+          e('polygon',{points:'22,112 118,112 70,120',fill:'#d97706',stroke:'#b45309','stroke-width':1.5,'stroke-linejoin':'round'}),
+          // highlight edge
+          e('line',{x1:70,y1:14,x2:22,y2:112,stroke:'rgba(255,255,255,.2)','stroke-width':2.5})
+        );
+      },
+      // Pink pyramid
+      function(){
+        return svg(
+          e('ellipse',{cx:70,cy:120,rx:50,ry:10,fill:'rgba(0,0,0,.3)'}),
+          e('polygon',{points:'70,14 22,112 70,120',fill:'#f472b6',stroke:'#9d174d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,14 118,112 70,120',fill:'#9d174d',stroke:'#831843','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'22,112 118,112 70,120',fill:'#db2777',stroke:'#9d174d','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('line',{x1:70,y1:14,x2:22,y2:112,stroke:'rgba(255,255,255,.2)','stroke-width':2.5})
+        );
+      },
+      // Blue pyramid
+      function(){
+        return svg(
+          e('ellipse',{cx:70,cy:120,rx:50,ry:10,fill:'rgba(0,0,0,.3)'}),
+          e('polygon',{points:'70,14 22,112 70,120',fill:'#60a5fa',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'70,14 118,112 70,120',fill:'#1d4ed8',stroke:'#1e3a8a','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('polygon',{points:'22,112 118,112 70,120',fill:'#2563eb',stroke:'#1d4ed8','stroke-width':1.5,'stroke-linejoin':'round'}),
+          e('line',{x1:70,y1:14,x2:22,y2:112,stroke:'rgba(255,255,255,.2)','stroke-width':2.5})
+        );
+      }
+    ]
+  }
+
+]; // end SHAPES
+
+var ALL_NAMES = SHAPES.map(function(s){ return s.name; });
+var TOTAL = 20;
+var currentQ = 0, score = 0;
+var audioCtx = null;
+var questionQueue = [];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SVG HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+var NS = 'http://www.w3.org/2000/svg';
+
+function e(tag, attrs){
+  var el = document.createElementNS(NS, tag);
+  for(var k in attrs){
+    if(attrs.hasOwnProperty(k)) el.setAttribute(k, attrs[k]);
+  }
+  for(var i = 2; i < arguments.length; i++) el.appendChild(arguments[i]);
+  return el;
+}
+
+function svg(){
+  var s = document.createElementNS(NS,'svg');
+  s.setAttribute('viewBox','0 0 140 140');
+  s.setAttribute('xmlns', NS);
+  s.style.overflow = 'visible';
+  for(var i=0;i<arguments.length;i++) s.appendChild(arguments[i]);
+  return s;
+}
+
+function defs(){
+  var d = document.createElementNS(NS,'defs');
+  for(var i=0;i<arguments.length;i++) d.appendChild(arguments[i]);
+  return d;
+}
+
+function linearGrad(id, c1, c2, c3, angle){
+  var rad = (angle||45)*Math.PI/180;
+  var x2 = Math.round((0.5+0.5*Math.cos(rad))*100)+'%';
+  var y2 = Math.round((0.5+0.5*Math.sin(rad))*100)+'%';
+  var lg = document.createElementNS(NS,'linearGradient');
+  lg.setAttribute('id', id);
+  lg.setAttribute('x1','0%'); lg.setAttribute('y1','0%');
+  lg.setAttribute('x2', x2); lg.setAttribute('y2', y2);
+  var stops = c3
+    ? [{offset:'0%',color:c1},{offset:'55%',color:c2},{offset:'100%',color:c3}]
+    : [{offset:'0%',color:c1},{offset:'100%',color:c2}];
+  stops.forEach(function(s){
+    var st = document.createElementNS(NS,'stop');
+    st.setAttribute('offset',s.offset);
+    st.setAttribute('stop-color',s.color);
+    lg.appendChild(st);
+  });
+  return lg;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STARS BACKGROUND
+// ─────────────────────────────────────────────────────────────────────────────
+(function makeStars(){
+  var container = document.getElementById('stars');
+  for(var i=0;i<90;i++){
+    var s = document.createElement('div');
+    s.className = 'star-dot';
+    var size = Math.random()*3+1;
+    s.style.cssText = 'width:'+size+'px;height:'+size+'px;'
+      +'top:'+Math.random()*100+'%;left:'+Math.random()*100+'%;'
+      +'animation-duration:'+(2+Math.random()*4)+'s;'
+      +'animation-delay:'+(-Math.random()*4)+'s;';
+    container.appendChild(s);
+  }
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FIREWORKS
+// ─────────────────────────────────────────────────────────────────────────────
+var fwCanvas = document.getElementById('fw-canvas');
+var fwCtx = fwCanvas.getContext('2d');
+var fwParts = []; var fwFrame = null;
+function resizeFW(){ fwCanvas.width=window.innerWidth; fwCanvas.height=window.innerHeight; }
+window.addEventListener('resize',resizeFW); resizeFW();
+
+function fwBurst(x,y){
+  var colors=['#fbbf24','#f472b6','#60a5fa','#a78bfa','#34d399','#f87171','#c084fc','#22d3ee'];
+  for(var i=0;i<60;i++){
+    var angle=(Math.PI*2/60)*i+Math.random()*.1;
+    var speed=Math.random()*7+3;
+    fwParts.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-2.5,
+      color:colors[Math.floor(Math.random()*colors.length)],life:1,size:Math.random()*9+3,grav:.14});
+  }
+}
+function fwLoop(){
+  fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height);
+  for(var i=fwParts.length-1;i>=0;i--){
+    var p=fwParts[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=p.grav; p.life-=.019;
+    if(p.life<=0){fwParts.splice(i,1);continue;}
+    fwCtx.globalAlpha=Math.max(0,p.life);
+    fwCtx.fillStyle=p.color;
+    fwCtx.beginPath(); fwCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2); fwCtx.fill();
+  }
+  fwCtx.globalAlpha=1;
+  if(fwParts.length>0){ fwFrame=requestAnimationFrame(fwLoop); }
+  else{ fwFrame=null; fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height); }
+}
+function launchFireworks(big){
+  var count=big?10:4, gap=big?200:130;
+  if(fwFrame){cancelAnimationFrame(fwFrame);fwFrame=null;}
+  for(var f=0;f<count;f++){
+    (function(idx){
+      setTimeout(function(){
+        fwBurst(fwCanvas.width*.15+Math.random()*fwCanvas.width*.70,
+                fwCanvas.height*.08+Math.random()*fwCanvas.height*.45);
+        if(!fwFrame) fwFrame=requestAnimationFrame(fwLoop);
+      }, idx*gap+10);
+    })(f);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUDIO
+// ─────────────────────────────────────────────────────────────────────────────
+function getACtx(){
+  if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+function unlockAudio(){
+  try{var ac=getACtx();var buf=ac.createBuffer(1,1,22050);var s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);s.start(0);}catch(e){}
+}
+function playBells(){
+  try{
+    var ac=getACtx();
+    var freqs=[523.25,659.25,783.99,1046.50];
+    for(var i=0;i<freqs.length;i++){
+      (function(freq,idx){
+        var t=ac.currentTime+idx*.18;
+        var o1=ac.createOscillator(),g1=ac.createGain();
+        o1.type='sine'; o1.frequency.setValueAtTime(freq,t);
+        g1.gain.setValueAtTime(.45,t); g1.gain.exponentialRampToValueAtTime(.001,t+1.1);
+        o1.connect(g1); g1.connect(ac.destination); o1.start(t); o1.stop(t+1.1);
+        var o2=ac.createOscillator(),g2=ac.createGain();
+        o2.type='triangle'; o2.frequency.setValueAtTime(freq*2.756,t);
+        g2.gain.setValueAtTime(.18,t); g2.gain.exponentialRampToValueAtTime(.001,t+.6);
+        o2.connect(g2); g2.connect(ac.destination); o2.start(t); o2.stop(t+.6);
+      })(freqs[i],i);
+    }
+  }catch(e){}
+}
+function playWrong(){
+  try{
+    var ac=getACtx();
+    var o=ac.createOscillator(),g=ac.createGain();
+    o.type='sawtooth'; o.frequency.setValueAtTime(220,ac.currentTime);
+    o.frequency.linearRampToValueAtTime(140,ac.currentTime+.35);
+    g.gain.setValueAtTime(.28,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.45);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.45);
+  }catch(e){}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAME LOGIC
+// ─────────────────────────────────────────────────────────────────────────────
+function shuffle(arr){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+
+function buildQueue(){
+  // 7 shapes: each appears at least 2 times = 14, then 6 more random = 20
+  var pool = [];
+  SHAPES.forEach(function(s){ pool.push(s.name); pool.push(s.name); });
+  var extras = shuffle(SHAPES.map(function(s){return s.name;})).slice(0,6);
+  pool = shuffle(pool.concat(extras));
+
+  // Track variant counters per shape
+  var counters = {};
+  SHAPES.forEach(function(s){ counters[s.name]=0; });
+
+  return pool.map(function(name){
+    var def = SHAPES.find(function(s){return s.name===name;});
+    var vi  = counters[name] % def.variants.length;
+    counters[name]++;
+    // Pick a random 90° rotation — spheres look the same at any angle so skip them
+    var rotChoices = [0, 90, 180, 270];
+    var rot = name === 'sphere' ? 0 : rotChoices[Math.floor(Math.random() * rotChoices.length)];
+    return { name:name, variantIdx:vi, rotation:rot };
+  });
+}
+
+function renderShape(name, variantIdx, rotation){
+  var def = SHAPES.find(function(s){return s.name===name;});
+  var svgEl = def.variants[variantIdx % def.variants.length]();
+  if(rotation){
+    // Wrap all children in a <g> that rotates around the viewBox centre (70,70)
+    var children = Array.prototype.slice.call(svgEl.childNodes);
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', 'rotate('+rotation+',70,70)');
+    children.forEach(function(c){ g.appendChild(c); });
+    svgEl.appendChild(g);
+  }
+  return svgEl;
+}
+
+var startEl  = document.getElementById('start-screen');
+var gameUI   = document.getElementById('game-ui');
+var scoreEl  = document.getElementById('score-screen');
+var feedEl   = document.getElementById('feedback');
+var progBar  = document.getElementById('progress-bar');
+var qCountEl = document.getElementById('question-count');
+var svgWrap  = document.getElementById('shape-svg-wrap');
+var grid     = document.getElementById('choices-grid');
+
+function startQuestion(){
+  feedEl.textContent=''; feedEl.className='';
+  svgWrap.className='';
+
+  var q   = questionQueue[currentQ];
+  qCountEl.textContent      = 'Question '+(currentQ+1)+' of '+TOTAL;
+  progBar.style.width        = ((currentQ/TOTAL)*100)+'%';
+
+  svgWrap.innerHTML='';
+  svgWrap.appendChild(renderShape(q.name, q.variantIdx, q.rotation));
+
+  var wrong   = shuffle(ALL_NAMES.filter(function(n){return n!==q.name;})).slice(0,3);
+  var choices = shuffle([q.name].concat(wrong));
+
+  grid.innerHTML='';
+  choices.forEach(function(name,i){
+    var btn=document.createElement('button');
+    btn.className='name-btn';
+    // Capitalize each word
+    btn.textContent=name.replace(/\b\w/g,function(c){return c.toUpperCase();});
+    btn.dataset.name=name;
+    btn.style.animationDelay=(i*.08)+'s';
+    btn.addEventListener('click',function(){handleChoice(name,q.name,btn);});
+    grid.appendChild(btn);
+  });
+}
+
+function handleChoice(chosen,correct,btn){
+  var btns=grid.querySelectorAll('.name-btn');
+  btns.forEach(function(b){b.disabled=true;});
+
+  if(chosen===correct){
+    score++;
+    btn.classList.add('correct');
+    svgWrap.classList.add('correct-anim');
+    feedEl.textContent='🌟 Correct! Awesome!';
+    feedEl.className='correct';
+    playBells();
+    setTimeout(function(){launchFireworks(false);},60);
+    setTimeout(advance,1900);
+  } else {
+    btn.classList.add('wrong');
+    btns.forEach(function(b){if(b.dataset.name===correct)b.classList.add('correct');});
+    svgWrap.classList.add('wrong-anim');
+    var dispName=correct.replace(/\b\w/g,function(c){return c.toUpperCase();});
+    feedEl.textContent='🙈 Not quite! It\'s a '+dispName+'!';
+    feedEl.className='wrong';
+    playWrong();
+    setTimeout(advance,2400);
+  }
+}
+
+function advance(){
+  currentQ++;
+  if(currentQ>=TOTAL) showScore();
+  else startQuestion();
+}
+
+function showScore(){
+  gameUI.style.display='none';
+  scoreEl.style.display='block';
+  progBar.style.width='100%';
+  document.getElementById('final-score').textContent=score+' / '+TOTAL;
+  var pct=score/TOTAL;
+  var trophy='🏆',msg='';
+  if(pct===1)        {trophy='🌟';msg='Perfect! You\'re a 3D shape superstar!';}
+  else if(pct>=.8)   {trophy='🏆';msg='Excellent! You really know your 3D shapes!';}
+  else if(pct>=.6)   {trophy='😊';msg='Good job! Keep practising!';}
+  else               {trophy='💪';msg='Nice try! Practice makes perfect!';}
+  document.getElementById('trophy-emoji').textContent=trophy;
+  document.getElementById('score-message').textContent=msg;
+  var starRow=document.getElementById('star-row');
+  starRow.innerHTML='';
+  var stars=pct===1?3:pct>=.7?2:1;
+  for(var i=0;i<3;i++){
+    var s=document.createElement('span');
+    s.className='star';
+    s.textContent=i<stars?'⭐':'☆';
+    s.style.animationDelay=(.3+i*.15)+'s';
+    s.style.opacity=i<stars?'1':'0.3';
+    starRow.appendChild(s);
+  }
+  if(pct===1){playBells();setTimeout(function(){launchFireworks(true);},80);}
+  else if(pct>=.8){setTimeout(function(){launchFireworks(false);},80);}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// START SCREEN — show miniature preview of all shapes
+// ─────────────────────────────────────────────────────────────────────────────
+(function buildStartShapes(){
+  var wrap=document.getElementById('start-shapes');
+  SHAPES.forEach(function(def,i){
+    var svgEl=def.variants[0]();
+    svgEl.style.width='48px';
+    svgEl.style.height='48px';
+    svgEl.style.animationDelay=(i*.07)+'s';
+    svgEl.style.animation='popIn .5s '+(i*.07)+'s ease both';
+    wrap.appendChild(svgEl);
+  });
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PLAY AGAIN / START BUTTONS
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('play-again-btn').addEventListener('click',function(){
+  currentQ=0; score=0;
+  questionQueue=buildQueue();
+  scoreEl.style.display='none';
+  gameUI.style.display='block';
+  progBar.style.width='0%';
+  startQuestion();
+});
+
+document.getElementById('start-btn').addEventListener('click',function(){
+  unlockAudio();
+  questionQueue=buildQueue();
+  startEl.style.display='none';
+  gameUI.style.display='block';
+  startQuestion();
+});
+</script>
+</body>
+</html>
